@@ -1,0 +1,47 @@
+{
+  "Rules": [
+    {
+      "ID": "RawZoneTieredRetention",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "raw/" },
+      "Transitions": [
+        { "Days": 30, "StorageClass": "STANDARD_IA" },
+        { "Days": 90, "StorageClass": "GLACIER_IR" },
+        { "Days": 365, "StorageClass": "DEEP_ARCHIVE" }
+      ],
+      "NoncurrentVersionTransitions": [
+        { "NoncurrentDays": 30, "StorageClass": "GLACIER_IR" }
+      ],
+      "NoncurrentVersionExpiration": { "NoncurrentDays": 2555 }
+    },
+    {
+      "ID": "QuarantineZoneRetention",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "quarantine/" },
+      "Transitions": [
+        { "Days": 30, "StorageClass": "STANDARD_IA" }
+      ],
+      "Expiration": { "Days": 90 }
+    },
+    {
+      "ID": "CuratedZoneTiering",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "curated/" },
+      "Transitions": [
+        { "Days": 180, "StorageClass": "INTELLIGENT_TIERING" }
+      ]
+    },
+    {
+      "ID": "AthenaResultsCleanup",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "athena-results/" },
+      "Expiration": { "Days": 14 }
+    },
+    {
+      "ID": "AbortIncompleteMultipartUploads",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "" },
+      "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 7 }
+    }
+  ]
+}

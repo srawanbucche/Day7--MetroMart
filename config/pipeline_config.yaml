@@ -1,0 +1,101 @@
+project:
+  name: metromart-datalake
+  environment: dev
+  aws_region: ap-south-1
+  bucket_name: metromart-datalake-dev
+  mode: local_simulation  # local_simulation | aws
+  version: "1.0.0"
+
+storage:
+  lake_root: lake
+  landing_root: landing
+  state_root: state
+  evidence_root: evidence
+  reports_root: reports
+  zones:
+    raw: raw
+    quarantine: quarantine
+    curated: curated
+    restricted: restricted
+    athena_results: athena-results
+  versioning_enabled: true
+  public_access_block:
+    block_public_acls: true
+    ignore_public_acls: true
+    block_public_policy: true
+    restrict_public_buckets: true
+  encryption:
+    algorithm: SSE-KMS
+    kms_key_alias: alias/metromart-datalake-key
+    rotation_enabled: true
+    rotation_period_days: 365
+  parquet_compression: snappy
+
+streaming:
+  stream_name: metromart-order-payment-events
+  shard_count: 4
+  late_event_threshold_minutes: 120
+  lookback_window_days: 7
+  checkpoint_batch_size: 250
+
+partitions:
+  orders:
+    strategy: "order_date=YYYY-MM-DD"
+    rationale: "Daily sales queries prune by date; ~30 partitions/month avoids Athena small-file penalty."
+  payments:
+    strategy: "payment_date=YYYY-MM-DD"
+    rationale: "Matches daily payment/order reconciliation window."
+  inventory_events:
+    strategy: "event_date=YYYY-MM-DD"
+    rationale: "Daily stock movement rollups prune cleanly."
+  delivery_events:
+    strategy: "event_date=YYYY-MM-DD"
+    rationale: "Supports delivery ageing analysis over recent date windows."
+  customers:
+    strategy: "city=<city>"
+    rationale: "Low cardinality (10 cities) reference dimension with fast city-filtered joins."
+  stream_events:
+    strategy: "event_date=YYYY-MM-DD"
+    rationale: "Aligns with event-time windowing and late-event backfill targeting."
+
+quality_gates:
+  max_rejection_rate_pct: 15.0
+  freshness_sla_minutes: 1440
+  require_zero_duplicate_business_keys: true
+  max_retries: 2
+  retry_backoff_seconds: 1
+
+security:
+  pii_salt: "metromart-synthetic-salt-do-not-use-in-prod"
+  restricted_columns:
+    - email
+  roles:
+    ingestion: MetroMartIngestionRole
+    transform: MetroMartTransformRole
+    analytics: MetroMartAnalyticsRole
+    ops: MetroMartOpsRole
+
+synthetic_data:
+  seed: 42
+  reference_date: "2026-12-20"
+  num_customers: 2500
+  num_products: 120
+  num_orders: 25000
+  num_stream_events: 6000
+  days_span: 30
+  bad_record_rate: 0.02
+  duplicate_rate: 0.04
+  late_event_rate: 0.06
+
+monitoring:
+  alarms:
+    failed_runs_threshold: 1
+    rejection_rate_threshold_pct: 10.0
+    freshness_breach_minutes: 1440
+    late_event_rate_threshold_pct: 15.0
+    ingestion_latency_p95_threshold_sec: 1800
+
+dr_targets:
+  rpo_minutes: 15
+  rto_minutes: 60
+  strategy: "Warm rebuild of curated & catalog layers from immutable raw S3 zone with cross-region replication design."

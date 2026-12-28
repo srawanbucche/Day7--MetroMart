@@ -1,0 +1,48 @@
+{
+  "catalog_database": "metromart_curated",
+  "governance_model": "AWS Lake Formation Hybrid Column-Level Security",
+  "grants": [
+    {
+      "principal": "MetroMartAnalyticsRole",
+      "table": "orders",
+      "permissions": ["SELECT", "DESCRIBE"],
+      "column_filter": "ALL_COLUMNS"
+    },
+    {
+      "principal": "MetroMartAnalyticsRole",
+      "table": "payments",
+      "permissions": ["SELECT", "DESCRIBE"],
+      "column_filter": "ALL_COLUMNS"
+    },
+    {
+      "principal": "MetroMartAnalyticsRole",
+      "table": "customers",
+      "permissions": ["SELECT", "DESCRIBE"],
+      "excluded_columns": ["email"],
+      "allowed_columns": ["customer_id", "city", "customer_segment", "email_masked", "email_hash"]
+    },
+    {
+      "principal": "MetroMartTransformRole",
+      "table": "*",
+      "permissions": ["SELECT", "INSERT", "ALTER", "DESCRIBE"],
+      "column_filter": "ALL_COLUMNS"
+    },
+    {
+      "principal": "MetroMartPIIStewardRole",
+      "table": "customer_pii_restricted",
+      "permissions": ["SELECT", "DESCRIBE"],
+      "column_filter": "ALL_COLUMNS",
+      "audit_required": true
+    }
+  ],
+  "athena_workgroup": {
+    "name": "metromart-analytics",
+    "enforce_workgroup_configuration": true,
+    "bytes_scanned_cutoff_per_query": 10737418240,
+    "output_location": "s3://metromart-datalake-dev/athena-results/",
+    "encryption_configuration": {
+      "encryption_option": "SSE_KMS",
+      "kms_key": "alias/metromart-datalake-key"
+    }
+  }
+}

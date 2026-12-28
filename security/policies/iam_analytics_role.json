@@ -1,0 +1,82 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowReadOnlyCuratedZone",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:ListBucket"
+      ],
+      "Resource": [
+        "arn:aws:s3:::metromart-datalake-dev",
+        "arn:aws:s3:::metromart-datalake-dev/curated/*"
+      ]
+    },
+    {
+      "Sid": "AllowAthenaQueryExecutionAndResults",
+      "Effect": "Allow",
+      "Action": [
+        "athena:StartQueryExecution",
+        "athena:GetQueryExecution",
+        "athena:GetQueryResults",
+        "s3:PutObject",
+        "s3:GetObject"
+      ],
+      "Resource": [
+        "arn:aws:athena:ap-south-1:123456789012:workgroup/metromart-analytics",
+        "arn:aws:s3:::metromart-datalake-dev/athena-results/*"
+      ]
+    },
+    {
+      "Sid": "AllowGlueReadOnlyCuratedCatalog",
+      "Effect": "Allow",
+      "Action": [
+        "glue:GetDatabase",
+        "glue:GetTable",
+        "glue:GetTables",
+        "glue:GetPartitions"
+      ],
+      "Resource": [
+        "arn:aws:glue:ap-south-1:123456789012:catalog",
+        "arn:aws:glue:ap-south-1:123456789012:database/metromart_curated",
+        "arn:aws:glue:ap-south-1:123456789012:table/metromart_curated/*"
+      ]
+    },
+    {
+      "Sid": "AllowKMSDecryptOnly",
+      "Effect": "Allow",
+      "Action": [
+        "kms:Decrypt"
+      ],
+      "Resource": "arn:aws:kms:ap-south-1:123456789012:key/alias/metromart-datalake-key"
+    },
+    {
+      "Sid": "ExplicitDenyWriteAndSensitiveZones",
+      "Effect": "Deny",
+      "Action": [
+        "s3:PutObject",
+        "s3:DeleteObject",
+        "s3:DeleteObjectVersion",
+        "s3:GetObject"
+      ],
+      "Resource": [
+        "arn:aws:s3:::metromart-datalake-dev/raw/*",
+        "arn:aws:s3:::metromart-datalake-dev/quarantine/*",
+        "arn:aws:s3:::metromart-datalake-dev/restricted/*"
+      ]
+    },
+    {
+      "Sid": "ExplicitDenyCuratedWrite",
+      "Effect": "Deny",
+      "Action": [
+        "s3:PutObject",
+        "s3:DeleteObject",
+        "s3:DeleteObjectVersion"
+      ],
+      "Resource": [
+        "arn:aws:s3:::metromart-datalake-dev/curated/*"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowWriteImmutableRawAndQuarantine",
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutObject",
+        "s3:GetObject",
+        "s3:ListBucket"
+      ],
+      "Resource": [
+        "arn:aws:s3:::metromart-datalake-dev",
+        "arn:aws:s3:::metromart-datalake-dev/raw/*",
+        "arn:aws:s3:::metromart-datalake-dev/quarantine/*"
+      ]
+    },
+    {
+      "Sid": "DenyOverwriteOrDeleteRawAndCuratedAccess",
+      "Effect": "Deny",
+      "Action": [
+        "s3:DeleteObject",
+        "s3:DeleteObjectVersion",
+        "s3:PutObject"
+      ],
+      "Resource": [
+        "arn:aws:s3:::metromart-datalake-dev/curated/*",
+        "arn:aws:s3:::metromart-datalake-dev/restricted/*"
+      ]
+    },
+    {
+      "Sid": "AllowKinesisConsumeAndCheckpoint",
+      "Effect": "Allow",
+      "Action": [
+        "kinesis:GetRecords",
+        "kinesis:GetShardIterator",
+        "kinesis:DescribeStream",
+        "kinesis:ListShards"
+      ],
+      "Resource": "arn:aws:kinesis:ap-south-1:123456789012:stream/metromart-order-payment-events"
+    },
+    {
+      "Sid": "AllowKMSEncryptForIngestion",
+      "Effect": "Allow",
+      "Action": [
+        "kms:Encrypt",
+        "kms:GenerateDataKey"
+      ],
+      "Resource": "arn:aws:kms:ap-south-1:123456789012:key/alias/metromart-datalake-key"
+    }
+  ]
+}

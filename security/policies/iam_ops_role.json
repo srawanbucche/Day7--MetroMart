@@ -1,0 +1,39 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowReadQuarantineAndMetrics",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:ListBucket"
+      ],
+      "Resource": [
+        "arn:aws:s3:::metromart-datalake-dev",
+        "arn:aws:s3:::metromart-datalake-dev/quarantine/*"
+      ]
+    },
+    {
+      "Sid": "AllowCloudWatchAndStepFunctionsOps",
+      "Effect": "Allow",
+      "Action": [
+        "cloudwatch:GetMetricData",
+        "cloudwatch:DescribeAlarms",
+        "logs:FilterLogEvents",
+        "states:StartExecution",
+        "states:DescribeExecution"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ExplicitDenyRestrictedPII",
+      "Effect": "Deny",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:DeleteObject"
+      ],
+      "Resource": "arn:aws:s3:::metromart-datalake-dev/restricted/*"
+    }
+  ]
+}

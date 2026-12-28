@@ -1,0 +1,69 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowReadRawAndWriteCuratedQuarantine",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:ListBucket"
+      ],
+      "Resource": [
+        "arn:aws:s3:::metromart-datalake-dev",
+        "arn:aws:s3:::metromart-datalake-dev/raw/*"
+      ]
+    },
+    {
+      "Sid": "AllowWriteCuratedQuarantineAndRestrictedPII",
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutObject",
+        "s3:GetObject",
+        "s3:DeleteObject"
+      ],
+      "Resource": [
+        "arn:aws:s3:::metromart-datalake-dev/curated/*",
+        "arn:aws:s3:::metromart-datalake-dev/quarantine/*",
+        "arn:aws:s3:::metromart-datalake-dev/restricted/*"
+      ]
+    },
+    {
+      "Sid": "DenyRawMutations",
+      "Effect": "Deny",
+      "Action": [
+        "s3:PutObject",
+        "s3:DeleteObject",
+        "s3:DeleteObjectVersion"
+      ],
+      "Resource": "arn:aws:s3:::metromart-datalake-dev/raw/*"
+    },
+    {
+      "Sid": "AllowGlueCatalogWrite",
+      "Effect": "Allow",
+      "Action": [
+        "glue:GetDatabase",
+        "glue:GetTable",
+        "glue:CreateTable",
+        "glue:UpdateTable",
+        "glue:BatchCreatePartition",
+        "glue:GetPartitions"
+      ],
+      "Resource": [
+        "arn:aws:glue:ap-south-1:123456789012:catalog",
+        "arn:aws:glue:ap-south-1:123456789012:database/metromart_curated",
+        "arn:aws:glue:ap-south-1:123456789012:table/metromart_curated/*"
+      ]
+    },
+    {
+      "Sid": "AllowKMSUseForETL",
+      "Effect": "Allow",
+      "Action": [
+        "kms:Encrypt",
+        "kms:Decrypt",
+        "kms:GenerateDataKey",
+        "kms:DescribeKey"
+      ],
+      "Resource": "arn:aws:kms:ap-south-1:123456789012:key/alias/metromart-datalake-key"
+    }
+  ]
+}

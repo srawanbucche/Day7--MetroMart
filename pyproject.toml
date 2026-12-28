@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "metromart-datalake"
+version = "1.0.0"
+description = "MetroMart AWS Serverless Data Lake, Streaming Ingestion & Governance Platform (Local Simulation + AWS IaC)"
+requires-python = ">=3.10"
+dependencies = [
+    "pandas>=2.0",
+    "pyarrow>=14.0",
+    "numpy>=1.26",
+    "cryptography>=41.0",
+    "PyYAML>=6.0",
+    "pydantic>=2.0",
+    "rich>=13.0",
+]
+
+[project.scripts]
+metromart = "metromart.cli:main"
