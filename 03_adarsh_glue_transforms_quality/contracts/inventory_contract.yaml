@@ -1,0 +1,46 @@
+dataset: inventory_events
+version: "1.0.0"
+owner: supply-chain-team
+sla_freshness_minutes: 1440
+business_key: [event_id]
+partition_by: [event_date]
+compatibility_mode: BACKWARD
+required_columns:
+  - event_id
+  - product_id
+  - event_timestamp
+  - location_id
+  - stock_change
+  - event_type
+column_aliases:
+  event_id: [inv_event_id, id]
+  product_id: [prod_id, sku_id]
+  event_timestamp: [event_ts, timestamp]
+  location_id: [warehouse_id, store_id, loc_id]
+  stock_change: [qty_change, delta_qty]
+  event_type: [type, movement_type]
+types:
+  event_id: string
+  product_id: string
+  event_timestamp: timestamp
+  location_id: string
+  stock_change: integer
+  event_type: string
+constraints:
+  stock_change: { min: -50000, max: 50000 }
+allowed_values:
+  event_type: [RESTOCK, SALE, RETURN, ADJUSTMENT, DAMAGE]
+event_type_normalization:
+  restock: RESTOCK
+  replenish: RESTOCK
+  inbound: RESTOCK
+  sale: SALE
+  sold: SALE
+  outbound: SALE
+  return: RETURN
+  returned: RETURN
+  adjustment: ADJUSTMENT
+  adj: ADJUSTMENT
+  damage: DAMAGE
+  damaged: DAMAGE
+  shrinkage: DAMAGE

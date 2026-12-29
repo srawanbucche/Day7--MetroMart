@@ -1,0 +1,45 @@
+dataset: delivery_events
+version: "1.0.0"
+owner: logistics-team
+sla_freshness_minutes: 1440
+business_key: [event_id]
+partition_by: [event_date]
+compatibility_mode: BACKWARD
+required_columns:
+  - event_id
+  - order_id
+  - event_timestamp
+  - delivery_status
+  - location_id
+column_aliases:
+  event_id: [del_event_id, id]
+  order_id: [ord_id, orderid]
+  event_timestamp: [event_ts, timestamp]
+  delivery_status: [status, del_status]
+  location_id: [hub_id, loc_id, store_id]
+types:
+  event_id: string
+  order_id: string
+  event_timestamp: timestamp
+  delivery_status: string
+  location_id: string
+allowed_values:
+  delivery_status: [PICKED_UP, IN_TRANSIT, OUT_FOR_DELIVERY, DELIVERED, DELAYED, FAILED_ATTEMPT, RETURNED_TO_ORIGIN]
+status_normalization:
+  picked_up: PICKED_UP
+  "picked up": PICKED_UP
+  pickup: PICKED_UP
+  in_transit: IN_TRANSIT
+  "in transit": IN_TRANSIT
+  transit: IN_TRANSIT
+  out_for_delivery: OUT_FOR_DELIVERY
+  "out for delivery": OUT_FOR_DELIVERY
+  ofd: OUT_FOR_DELIVERY
+  delivered: DELIVERED
+  complete: DELIVERED
+  delayed: DELAYED
+  hold: DELAYED
+  failed_attempt: FAILED_ATTEMPT
+  failed: FAILED_ATTEMPT
+  rto: RETURNED_TO_ORIGIN
+  returned_to_origin: RETURNED_TO_ORIGIN

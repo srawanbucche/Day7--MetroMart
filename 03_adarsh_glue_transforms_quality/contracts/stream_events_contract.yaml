@@ -1,0 +1,21 @@
+dataset: stream_events
+version: "1.0.0"
+owner: streaming-platform-team
+sla_freshness_minutes: 60
+business_key: [event_id]
+partition_by: [event_date]
+compatibility_mode: BACKWARD
+required_columns:
+  - event_id
+  - event_type
+  - event_time
+  - ingestion_time
+  - payload
+types:
+  event_id: string
+  event_type: string
+  event_time: timestamp
+  ingestion_time: timestamp
+  payload: object
+allowed_values:
+  event_type: [ORDER_CREATED, ORDER_UPDATED, ORDER_CANCELLED, PAYMENT_CAPTURED, PAYMENT_FAILED]

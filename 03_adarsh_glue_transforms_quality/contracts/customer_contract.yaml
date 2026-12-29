@@ -1,0 +1,34 @@
+dataset: customers
+version: "1.0.0"
+owner: customer-identity-team
+sla_freshness_minutes: 1440
+business_key: [customer_id]
+partition_by: [city]
+compatibility_mode: BACKWARD
+sensitive_columns: [email]
+required_columns:
+  - customer_id
+  - city
+  - customer_segment
+  - email
+column_aliases:
+  customer_id: [cust_id, customerid]
+  city: [customer_city, location_city]
+  customer_segment: [segment, tier]
+  email: [email_address, contact_email]
+types:
+  customer_id: string
+  city: string
+  customer_segment: string
+  email: string
+allowed_values:
+  customer_segment: [BRONZE, SILVER, GOLD, PLATINUM]
+segment_normalization:
+  bronze: BRONZE
+  standard: BRONZE
+  regular: BRONZE
+  silver: SILVER
+  gold: GOLD
+  vip: GOLD
+  platinum: PLATINUM
+  enterprise: PLATINUM

@@ -1,0 +1,59 @@
+dataset: payments
+version: "1.0.0"
+owner: payments-platform-team
+sla_freshness_minutes: 1440
+business_key: [payment_id]
+partition_by: [payment_date]
+compatibility_mode: BACKWARD
+required_columns:
+  - payment_id
+  - order_id
+  - payment_timestamp
+  - payment_amount
+  - payment_status
+  - payment_method
+column_aliases:
+  payment_id: [pay_id, txn_id, paymentid]
+  order_id: [ord_id, orderid]
+  payment_timestamp: [payment_ts, paid_at, txn_timestamp]
+  payment_amount: [amount, paid_amount]
+  payment_status: [status, pay_status]
+  payment_method: [method, mode]
+types:
+  payment_id: string
+  order_id: string
+  payment_timestamp: timestamp
+  payment_amount: float
+  payment_status: string
+  payment_method: string
+constraints:
+  payment_amount: { min: 0.0, max: 10000000.0 }
+allowed_values:
+  payment_status: [CAPTURED, PENDING, FAILED, REFUNDED]
+  payment_method: [CARD, UPI, NET_BANKING, WALLET, COD]
+status_normalization:
+  captured: CAPTURED
+  success: CAPTURED
+  succeeded: CAPTURED
+  paid: CAPTURED
+  completed: CAPTURED
+  pending: PENDING
+  processing: PENDING
+  failed: FAILED
+  declined: FAILED
+  error: FAILED
+  refunded: REFUNDED
+  reversed: REFUNDED
+method_normalization:
+  card: CARD
+  credit_card: CARD
+  debit_card: CARD
+  "credit card": CARD
+  upi: UPI
+  net_banking: NET_BANKING
+  netbanking: NET_BANKING
+  "net banking": NET_BANKING
+  wallet: WALLET
+  cod: COD
+  cash: COD
+  "cash on delivery": COD
