@@ -1,0 +1,131 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "MetroMart AWS Serverless Data Lake, Streaming Ingestion & Governance Stack"
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+  BucketName:
+    Type: String
+    Default: metromart-datalake-dev
+  KinesisShardCount:
+    Type: Number
+    Default: 4
+
+Resources:
+  DataLakeKmsKey:
+    Type: AWS::KMS::Key
+    Properties:
+      Description: MetroMart Data Lake SSE-KMS key
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Sub "arn:aws:iam::${AWS::AccountId}:root"
+            Action: "kms:*"
+            Resource: "*"
+
+  DataLakeKmsAlias:
+    Type: AWS::KMS::Alias
+    Properties:
+      AliasName: alias/metromart-datalake-key
+      TargetKeyId: !Ref DataLakeKmsKey
+
+  DataLakeBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Ref BucketName
+      VersioningConfiguration:
+        Status: Enabled
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - BucketKeyEnabled: true
+            ServerSideEncryptionByDefault:
+              SSEAlgorithm: aws:kms
+              KMSMasterKeyID: !GetAtt DataLakeKmsKey.Arn
+      LifecycleConfiguration:
+        Rules:
+          - Id: RawZoneTiering
+            Status: Enabled
+            Prefix: raw/
+            Transitions:
+              - TransitionInDays: 30
+                StorageClass: STANDARD_IA
+              - TransitionInDays: 90
+                StorageClass: GLACIER_IR
+              - TransitionInDays: 365
+                StorageClass: DEEP_ARCHIVE
+          - Id: QuarantineExpire
+            Status: Enabled
+            Prefix: quarantine/
+            ExpirationInDays: 90
+
+  EventsKinesisStream:
+    Type: AWS::Kinesis::Stream
+    Properties:
+      Name: metromart-order-payment-events
+      ShardCount: !Ref KinesisShardCount
+      RetentionPeriodHours: 168
+      StreamEncryption:
+        EncryptionType: KMS
+        KeyId: !GetAtt DataLakeKmsKey.Arn
+
+  CuratedGlueDatabase:
+    Type: AWS::Glue::Database
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseInput:
+        Name: metromart_curated
+        Description: MetroMart curated Snappy Parquet tables
+        LocationUri: !Sub "s3://${DataLakeBucket}/curated/"
+
+  AnalyticsAthenaWorkGroup:
+    Type: AWS::Athena::WorkGroup
+    Properties:
+      Name: metromart-analytics
+      State: ENABLED
+      WorkGroupConfiguration:
+        EnforceWorkGroupConfiguration: true
+        BytesScannedCutoffPerQuery: 10737418240
+        ResultConfiguration:
+          OutputLocation: !Sub "s3://${DataLakeBucket}/athena-results/"
+          EncryptionConfiguration:
+            EncryptionOption: SSE_KMS
+            KmsKey: !GetAtt DataLakeKmsKey.Arn
+
+  DataOpsAlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: metromart-data-ops-alerts
+      KmsMasterKeyId: !GetAtt DataLakeKmsKey.Arn
+
+  HighRejectionAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: MetroMart-HighRejectionRate
+      Namespace: MetroMart/DataLake
+      MetricName: RejectionRatePct
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 10.0
+      ComparisonOperator: GreaterThanThreshold
+      AlarmActions:
+        - !Ref DataOpsAlertTopic
+
+Outputs:
+  BucketName:
+    Value: !Ref DataLakeBucket
+  KmsKeyArn:
+    Value: !GetAtt DataLakeKmsKey.Arn
+  StreamArn:
+    Value: !GetAtt EventsKinesisStream.Arn
+  GlueDatabase:
+    Value: !Ref CuratedGlueDatabase
