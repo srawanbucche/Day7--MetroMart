@@ -1,0 +1,88 @@
+{
+  "generated_at_utc": "2026-12-29T03:42:26.442423+00:00",
+  "pytest_exit_code": 0,
+  "total_scenarios": 7,
+  "passed": 7,
+  "failed": 0,
+  "overall_status": "PASS",
+  "scenarios": [
+    {
+      "test_id": "TEST-1",
+      "name": "Watermark Failure & Recovery",
+      "description": "Corrupt watermark ahead of committed Bronze target, verify rollback and full recovery without skipping PAT-102.",
+      "input": "b1.csv (PAT-101, 2025-01-10) + b2.csv (PAT-102, 2025-01-25), corrupted watermark=2025-02-28",
+      "expected": "Watermark rolled back to 2025-01-10 10:00:00; PAT-102 ingested; final count=2",
+      "actual": "action=ROLLED_BACK, rolled_back_to=2025-01-10 10:00:00, rows_written=1, final_wm=2025-01-25 14:00:00",
+      "before_count": 1,
+      "after_count": 2,
+      "status": "PASS"
+    },
+    {
+      "test_id": "TEST-2",
+      "name": "Duplicate CDC Delivery",
+      "description": "Replay identical CDC UPDATE event (seq=100) twice and verify no duplicate SCD2 rows are created.",
+      "input": "UPDATE PAT-D1 city=Bengaluru seq=100 replayed 2x",
+      "expected": "2nd replay skipped_duplicate=1, history rows remain 2, invariant violations=0",
+      "actual": "skipped_duplicate=1, rows_after=2, violations=0",
+      "before_count": 2,
+      "after_count": 2,
+      "status": "PASS"
+    },
+    {
+      "test_id": "TEST-3",
+      "name": "Out-of-Order CDC Updates",
+      "description": "Send older source_sequence=150 after newer source_sequence=200 and ensure stale city never overwrites Hyderabad.",
+      "input": "seq=200 (Hyderabad) followed by stale seq=150 (StaleOldCity)",
+      "expected": "skipped_out_of_order=1, current city=Hyderabad, history rows=2",
+      "actual": "skipped_out_of_order=1, current_city=Hyderabad, rows=2",
+      "before_count": 1,
+      "after_count": 2,
+      "status": "PASS"
+    },
+    {
+      "test_id": "TEST-4",
+      "name": "Schema Drift Detection & Compatibility",
+      "description": "Verify alias mapping + warning on additive columns, and CRITICAL flag on missing required columns / type mismatches.",
+      "input": "Aliased billing payload + extra_col; broken payload missing updated_at with non-numeric net_amount",
+      "expected": "Aliased->WARNING/EVOLVE_AND_ALLOW; Broken->CRITICAL/QUARANTINE_OR_HALT",
+      "actual": "aliased=WARNING/EVOLVE_AND_ALLOW (renames=6), broken=CRITICAL/QUARANTINE_OR_HALT",
+      "before_count": 1,
+      "after_count": 1,
+      "status": "PASS"
+    },
+    {
+      "test_id": "TEST-5",
+      "name": "Partial Pipeline Failure & Restart",
+      "description": "Checkpoint ingestion, crash before publication, restart and rerun Silver transformation twice without duplicates.",
+      "input": "2 billing records (total 2800.00), checkpointed restart + idempotent rerun",
+      "expected": "Final row count=2, exact revenue=2800.00, ingestion checkpoint preserved",
+      "actual": "rows=2, total_net=2800.0, ingestion_done=True",
+      "before_count": 2,
+      "after_count": 2,
+      "status": "PASS"
+    },
+    {
+      "test_id": "TEST-6",
+      "name": "Financial Mismatch & Late Billing Correction",
+      "description": "Apply late billing correction (1000 -> 800) via Delta MERGE and verify Time Travel version 0 keeps 1000 while latest shows 800 (not 1800).",
+      "input": "Initial bill 1000.00 -> late adjustment 800.00",
+      "expected": "v0=1000.00, v1=800.00, row_count=1, delta_version=1",
+      "actual": "v0=1000.00, v1=800.00, rows=1, delta_version=1",
+      "before_count": 1,
+      "after_count": 1,
+      "status": "PASS"
+    },
+    {
+      "test_id": "TEST-7",
+      "name": "Quality Gate Blocks Gold Publication",
+      "description": "Inject a 300.00 financial variance between Bronze and Silver and assert Gold publication is halted.",
+      "input": "Bronze total=1000.00 vs Silver total=700.00",
+      "expected": "QualityGateBlockedError raised; Gold publication blocked",
+      "actual": "blocked=True, variance=300.0",
+      "before_count": 1,
+      "after_count": 1,
+      "status": "PASS"
+    }
+  ],
+  "pytest_output": "============================= test session starts ==============================\nplatform darwin -- Python 3.14.8, pytest-9.2.0, pluggy-1.7.0 -- /Users/aratihajgulkar/Desktop/day 8 /.venv/bin/python\ncachedir: .pytest_cache\nrootdir: /Users/aratihajgulkar/Desktop/day 8 \nplugins: anyio-4.16.0\ncollecting ... collected 8 items\n\ntests/test_billing_correction.py::test_late_billing_correction_no_double_counting PASSED [ 12%]\ntests/test_duplicate_cdc.py::test_duplicate_cdc_replay PASSED            [ 25%]\ntests/test_out_of_order.py::test_out_of_order_cdc_ignored PASSED         [ 37%]\ntests/test_partial_failure.py::test_partial_failure_restart_no_duplicates PASSED [ 50%]\ntests/test_quality_gate.py::test_quality_gate_blocks_gold_on_financial_mismatch PASSED [ 62%]\ntests/test_quality_gate.py::test_rbac_denies_analytics_access_to_raw_pii PASSED [ 75%]\ntests/test_schema_drift.py::test_schema_drift_alias_and_mismatch PASSED  [ 87%]\ntests/test_watermark_failure.py::test_watermark_failure_and_recovery PASSED [100%]\n\n=============================== warnings summary ===============================\ntests/test_billing_correction.py: 4 warnings\ntests/test_duplicate_cdc.py: 6 warnings\ntests/test_out_of_order.py: 3 warnings\ntests/test_partial_failure.py: 2 warnings\ntests/test_watermark_failure.py: 2 warnings\n  /Users/aratihajgulkar/Desktop/day 8 /cdc/merge_operations.py:204: DeprecationWarning: The pyarrow engine of to_pandas is deprecated and will be removed in a future release; pass engine=\"datafusion\". The engines differ in edge cases: see the \"Choosing an engine\" section of the Querying Delta Tables docs before migrating.\n    return dt.to_pandas()\n\ntests/test_billing_correction.py::test_late_billing_correction_no_double_counting\ntests/test_billing_correction.py::test_late_billing_correction_no_double_counting\ntests/test_duplicate_cdc.py::test_duplicate_cdc_replay\ntests/test_duplicate_cdc.py::test_duplicate_cdc_replay\ntests/test_out_of_order.py::test_out_of_order_cdc_ignored\ntests/test_partial_failure.py::test_partial_failure_restart_no_duplicates\n  /Users/aratihajgulkar/Desktop/day 8 /cdc/merge_operations.py:68: DeprecationWarning: The pyarrow engine of to_pandas is deprecated and will be removed in a future release; pass engine=\"datafusion\". The engines differ in edge cases: see the \"Choosing an engine\" section of the Querying Delta Tables docs before migrating.\n    existing_df = dt.to_pandas()\n\ntests/test_billing_correction.py::test_late_billing_correction_no_double_counting\ntests/test_duplicate_cdc.py::test_duplicate_cdc_replay\ntests/test_duplicate_cdc.py::test_duplicate_cdc_replay\ntests/test_out_of_order.py::test_out_of_order_cdc_ignored\ntests/test_partial_failure.py::test_partial_failure_restart_no_duplicates\n  /Users/aratihajgulkar/Desktop/day 8 /cdc/merge_operations.py:175: DeprecationWarning: The pyarrow engine of to_pandas is deprecated and will be removed in a future release; pass engine=\"datafusion\". The engines differ in edge cases: see the \"Choosing an engine\" section of the Querying Delta Tables docs before migrating.\n    \"total_target_rows\": len(new_dt.to_pandas()),\n\ntests/test_watermark_failure.py::test_watermark_failure_and_recovery\n  /Users/aratihajgulkar/Desktop/day 8 /ingestion/incremental_ingestion.py:27: DeprecationWarning: The pyarrow engine of to_pandas is deprecated and will be removed in a future release; pass engine=\"datafusion\". The engines differ in edge cases: see the \"Choosing an engine\" section of the Querying Delta Tables docs before migrating.\n    df = dt.to_pandas()\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n======================== 8 passed, 29 warnings in 0.75s ========================\n"
+}

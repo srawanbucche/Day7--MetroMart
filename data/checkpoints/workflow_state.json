@@ -1,0 +1,35 @@
+{
+  "run_id": "RUN-20261229034221-ec115",
+  "completed_stages": [
+    "ingestion",
+    "silver",
+    "cdc_scd2",
+    "gold"
+  ],
+  "status": "SUCCEEDED",
+  "stage_metadata": {
+    "ingestion": {
+      "completed_at_utc": "2026-12-29T03:42:22.125394+00:00",
+      "rows_written": 44910
+    },
+    "silver": {
+      "completed_at_utc": "2026-12-29T03:42:22.836625+00:00",
+      "rows_written": 43934,
+      "rows_rejected": 15
+    },
+    "cdc_scd2": {
+      "completed_at_utc": "2026-12-29T03:42:23.915870+00:00"
+    },
+    "gold": {
+      "completed_at_utc": "2026-12-29T03:42:24.586048+00:00",
+      "gold_tables": {
+        "appointment_analytics": 13315,
+        "revenue_analytics": 527,
+        "payment_reconciliation": 6200,
+        "clinic_performance": 12,
+        "operational_scorecard": 12
+      }
+    }
+  },
+  "updated_at_utc": "2026-12-29T03:42:24.586452+00:00"
+}

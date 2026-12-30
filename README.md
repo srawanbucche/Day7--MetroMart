@@ -1,77 +1,177 @@
-# MetroMart AWS Serverless Data Lake, Streaming Ingestion & Governance Platform
+# CareBridge – Enterprise Azure Lakehouse, Incremental Integration & Historical Analytics Platform
 
-A production-structured, end-to-end implementation of the **Day 07 – Cloud Data Engineering Hackathon** challenge for **MetroMart**, a multi-city omnichannel retailer.
-
-Because local AWS credentials/CLI are not attached in this environment, this solution provides **both**:
-1. **A reproducible local simulation with full AWS parity** — real AES-256-GCM envelope encryption (SSE-KMS + key rotation), real IAM policy evaluation engine (Explicit Deny > Allow > Implicit Deny), real Snappy-compressed Hive-partitioned Parquet, real SQLite-backed Ingestion Ledger & Watermarks, Kinesis 4-shard streaming simulator with durable checkpoints, Glue Data Catalog store, Athena-equivalent SQL engine running 8 queries, CloudWatch metrics & alarm evaluator, Step Functions-style orchestrator, and a standalone offline interactive HTML Dashboard.
-2. **Ready-to-deploy AWS cloud artifacts** — production AWS Glue 4.0 PySpark ETL script, Step Functions ASL state machine, Terraform & CloudFormation IaC, IAM/S3/KMS/Lake Formation JSON policies, CloudWatch Dashboard & Alarms JSON, and authentic AWS Athena SQL DDL/queries.
+> **Important Distinction (Local Simulation vs. Live Azure Deployment):**  
+> This workspace executes a **100% functional local simulation** using real ACID **Delta Lake** tables (`_delta_log/` via `deltalake` delta-rs), **PySpark 4.3 + Delta Lake 4.5** session support, **DuckDB** analytical SQL serving, **Streamlit + Plotly** executive dashboarding, and local **RBAC/ACL + PII masking** enforcement.  
+> Equivalent production **Azure deployment blueprints** (ADF pipelines/linked services/datasets, Databricks PySpark notebook, ADLS Gen2 container/ACL spec, Azure SQL DDL, Key Vault secret inventory, and Bicep IaC) live under [`azure/`](azure/). **No live Azure resources have been deployed from this environment.**
 
 ---
 
-## Quick Start
+## 1. Business Problem & Objectives
 
-```powershell
-cd C:\Users\Aniket\.gemini\antigravity\scratch\metromart-datalake
+CareBridge operates 12 clinics and diagnostic centres across 7 Indian cities. Operational SQL databases, CSV clinic portals, and partner APIs produce inconsistent column names/casing, duplicate registrations, late billing corrections, schema drift, out-of-order CDC streams, and sensitive PII fields (`full_name`, `date_of_birth`).
 
-# Run the entire end-to-end pipeline (generate -> ingest -> transform -> analyze -> 6 failure tests -> 8 extensions -> dashboard)
-python run_pipeline.py all
+This platform delivers:
+- **Deterministic synthetic healthcare datasets** (44,910+ source records across 7 datasets).
+- **Metadata-driven ingestion** driven by [`config/source_config.json`](config/source_config.json) with SHA-256 checksums, ledger tracking, bounded retries, and atomic commit-after-write watermarks.
+- **Medallion Delta Lake architecture** (`landing → bronze → silver → gold → quarantine`).
+- **ACID Delta `MERGE` upserts, Time Travel & compaction (`OPTIMIZE`).**
+- **Deterministic CDC (`INSERT`, `UPDATE`, soft-`DELETE` tombstones)** with duplicate and out-of-order `source_sequence` protection.
+- **SCD Type 2 historical dimensions** (`patient_history`, `clinic_history`) with point-in-time SQL lookups and strict single-active-row invariant.
+- **Reusable Data Quality & Reconciliation Gate** that **blocks Gold publication** if any critical financial or count check fails.
+- **8 standalone analytical SQL queries** executed against DuckDB (`data/gold/carebridge.duckdb`).
+- **Least-privilege RBAC/ACL simulator & PII masking** (`INGESTION_ROLE`, `TRANSFORMATION_ROLE`, `ANALYTICS_ROLE`).
+- **All 6 mandatory failure-injection scenarios** (+ quality-gate & RBAC tests) with automated JSON/Markdown evidence reports.
+- **Interactive 9-section Streamlit Control Center** (`app/dashboard.py`).
 
-# Run individual stages
-python run_pipeline.py generate       # Synthetic CSV/NDJSON datasets (25k+ orders, 6k+ stream events)
-python run_pipeline.py run            # Batch + Kinesis stream ingestion, ETL, catalog, ledger
-python run_pipeline.py analyze        # Execute all 8 Athena SQL queries on curated Parquet
-python run_pipeline.py test-failures  # Run all 6 mandatory failure-injection tests
-python run_pipeline.py extensions     # Run all 8 advanced extensions (A-H) + reports
-python run_pipeline.py clean-all      # Reset runtime lake/state/evidence/reports
+---
 
-# Run automated verification test suite
-python -m unittest discover -s tests -v
+## 2. System Architecture Diagram
+
+```mermaid
+flowchart TD
+    subgraph SOURCES["SOURCE SYSTEMS (100% Synthetic)"]
+        S1["Patient DB (CSV)"]
+        S2["Appointment DB (CSV)"]
+        S3["Visit DB (CSV)"]
+        S4["Billing DB (CSV)"]
+        S5["Payment DB (CSV)"]
+        S6["Clinic Master (CSV)"]
+        S7["CDC Stream (JSON)"]
+    end
+
+    subgraph INGEST["INGESTION LAYER (ADF Blueprint / Local Python Engine)"]
+        CFG["source_config.json & Schemas"]
+        ADF["Parameterized Ingestion + Bounded Retries"]
+        WM["Atomic Watermark Manager (Commit-After-Write)"]
+        LED["Ingestion Ledger + SHA-256 Checksums"]
+    end
+
+    subgraph ADLS["ADLS GEN2 LAKEHOUSE ZONES (Local Delta Lake Simulation)"]
+        LND["LANDING ZONE"]
+        BRZ["BRONZE ZONE (Raw + Lineage Metadata)"]
+        SLV["SILVER ZONE (Clean, Dedup, MERGE, SCD2)"]
+        GLD["GOLD ZONE (Business KPIs, Zero-PII)"]
+        QRN["QUARANTINE ZONE (Rejected + Reasons)"]
+    end
+
+    subgraph PROC["PROCESSING LAYER (Databricks Blueprint / PySpark + Delta Lake)"]
+        DQ["Schema Drift & Data Quality Engine"]
+        CDC["CDC Sequence Manager & Processor"]
+        SCD["SCD Type 2 Engine (Effective Dates + Tombstones)"]
+        GATE["Reconciliation Gate (Blocks Gold on Failure)"]
+    end
+
+    subgraph SERVE["SERVING & VISUALIZATION"]
+        SQL["Azure SQL Blueprint / DuckDB (8 SQL Queries)"]
+        UI["Streamlit Control Center + Plotly (Sections A-I)"]
+    end
+
+    subgraph GOV["CROSS-CUTTING GOVERNANCE & OBSERVABILITY"]
+        SEC["Entra ID / RBAC / ACL / PII Masking / Audit Log"]
+        KV["Azure Key Vault Blueprint (Secrets Design)"]
+        MON["Structured JSONL Logs, Metrics & Alerts"]
+    end
+
+    SOURCES --> ADF
+    CFG --> ADF
+    ADF --> LND
+    LND --> BRZ
+    ADF --> WM
+    ADF --> LED
+    BRZ --> DQ
+    DQ -->|Invalid| QRN
+    DQ -->|Valid| SLV
+    BRZ --> CDC
+    CDC --> SCD
+    SCD --> SLV
+    SLV --> GATE
+    GATE -->|PASS| GLD
+    GATE -.->|FAIL: Block| MON
+    GLD --> SQL
+    SQL --> UI
+    SEC -.-> ADLS
+    SEC -.-> SQL
+    SEC -.-> UI
+    KV -.-> INGEST
+    MON -.-> PROC
 ```
 
-After running `python run_pipeline.py all`, open:
-- **Interactive Dashboard:** `reports/dashboard.html`
-- **Executive Report:** `reports/HACKATHON_REPORT.md`
-- **Failure-Injection Evidence:** `evidence/failure_injection_results.json`
-- **Advanced Extensions Evidence:** `evidence/advanced_extensions_results.json`
-- **Query Outputs (JSON & CSV):** `reports/query_outputs/`
+---
+
+## 3. Dataset Inventory (Generated Deterministically, Seed = 42)
+
+| Source | Format | Load Type | Watermark Column | Generated Rows | Notes |
+| --- | --- | --- | --- | ---: | --- |
+| `clinics` | CSV | `full` | — | 12 | 12 clinics across 7 cities (4 regions) |
+| `patients` | CSV | `incremental` | `updated_at` | 4,548 | Includes duplicates, null PK, bad TS, future DOB |
+| `appointments` | CSV | `incremental` | `updated_at` | 16,885 | Mixed clinic casing/status synonyms, late arrivals, orphan FKs |
+| `visits` | CSV | `full` | `visit_datetime` | 11,313 | Encounter records linked to completed appointments |
+| `billing` | CSV | `incremental` | `updated_at` | 6,293 | Includes late adjustments, negative bills, `BILL-000001` (1000→800) |
+| `payments` | CSV | `incremental` | `payment_datetime` | 5,598 | Paid, Partial, Overpaid, Unpaid, Failed, negative anomaly |
+| `cdc_changes` | JSON | `incremental` | `event_timestamp` | 261 | `INSERT`, `UPDATE`, soft-`DELETE`, duplicates, out-of-order seqs |
 
 ---
 
-## Repository Layout
+## 4. Verified Results Summary
 
-| Path | Purpose |
-|---|---|
-| `run_pipeline.py` | Single CLI entry point orchestrating all stages |
-| `config/` | Pipeline config YAML + S3 lifecycle policy JSON |
-| `contracts/` | Machine-readable YAML data contracts for all 6 sources |
-| `security/policies/` | Least-privilege IAM roles, S3 bucket policy, KMS key policy & Lake Formation grants |
-| `infra/terraform/` & `infra/cloudformation/` | Infrastructure as Code for AWS deployment |
-| `aws/glue/` & `aws/step_functions/` | Production Glue PySpark script & Step Functions ASL |
-| `monitoring/` | CloudWatch dashboard & alarm definitions |
-| `sql/athena/` | DDL (`00_create_tables.sql`) + 8 Athena analytics & reconciliation queries |
-| `src/metromart/` | Complete modular Python simulation engine |
-| `tests/test_pipeline.py` | Automated `unittest` suite verifying invariants, scale, security & DR |
-| `docs/` | Architecture, partitioning/cost, security, DR, scale-test plan & demo guide |
+### End-to-End Pipeline Run
+- **Total rows ingested (Landing → Bronze):** `44,910` (plus `1` incremental late billing correction `BILL-000001`)
+- **Silver valid records promoted:** `43,934` | **Quarantined:** `15`
+- **CDC & SCD Type 2 (`patient_history`):** `4,526` unique patients, `4,731` total versions, `205` expired historical rows, `16` soft-deleted tombstones, **`0` invariant violations**
+- **Point-in-time proof (`PAT-00001`, Query 7):**
+  - `2024-05-01`: **Mumbai** (v1, `current_flag = False`)
+  - `2024-08-01`: **Bengaluru** (v2, `current_flag = False`)
+  - `2025-03-01`: **Hyderabad** (v3, `current_flag = True`)
+- **Late billing correction proof (`BILL-000001`):**
+  - Delta Time Travel `v0`: `net_amount = 1000.00`
+  - Latest after Delta `MERGE`: `net_amount = 800.00` (NOT 1800!), `total_paid = 1000.00`, `balance_due = -200.00` → classified **`Overpaid`**
+- **Gold KPI Lineage (`total_net_revenue`):** `lineage_consistent = true` (`reports/lineage/kpi_lineage_trace.json`)
+- **RBAC Security Suite:** **9/9 PASS** (unauthorized Bronze/PII/write attempts explicitly denied and audit-logged)
 
----
-
-## Requirements Coverage
-
-- **Mission A (S3 Data Lake):** Distinct `raw/`, `quarantine/`, `curated/`, `restricted/`, `athena-results/` zones; immutable versioned raw arrivals; SSE-KMS encryption; lifecycle policy; public-access block; ingestion ledger manifest.
-- **Mission B (Batch & Streaming):** All 5 CSV sources + 4-shard Kinesis simulator preserving `event_time` & `ingestion_time`, late-event tagging, stable `event_id` replay deduplication, durable checkpoints, and quarantine routing.
-- **Mission C (Glue / PySpark ETL):** Column alias mapping, UTC timestamp parsing, channel/status normalization, validation rules, `gross_amount` & `net_amount` enrichment, deterministic business-key dedup, partitioned Snappy Parquet, Glue Catalog registration & Athena queries.
-- **Mission D (Incremental & Recovery):** Watermark state, zero double-count proof on batch replay, partial-failure crash recovery from ledger, late-event targeted partition backfill, and `pipeline_runs` audit log.
-- **Mission E (Security & Governance):** Separate IAM roles (`Ingestion`, `Transform`, `Analytics`, `Ops`), live Explicit Deny proof, AES-256-GCM KMS encryption & rotation, masked/hashed customer `email` in curated zone with restricted PII isolation, zero hardcoded secrets scan.
-- **Mission F (Analytics & Ops):** 8 SQL queries executed & exported, interactive HTML dashboard, operational metrics (`latency p50/p95`, `rejection rate %`, `successful-run %`).
-- **Mandatory Failure-Injection Tests:** **6/6** implemented, executed, and evidenced (`evidence/failure_injection_results.json`).
-- **Advanced Extensions:** **8/8** (A–H) implemented, executed, and evidenced (`evidence/advanced_extensions_results.json`).
+### Failure-Injection Test Suite (`reports/failure_tests/failure_test_report.md`)
+- **8/8 pytest tests PASSED** in `0.96s` and **7/7 automated evidence scenarios PASS**:
+  - `TEST-1` Watermark Failure & Rollback Recovery — **PASS**
+  - `TEST-2` Duplicate CDC Delivery Protection — **PASS**
+  - `TEST-3` Out-of-Order CDC Update Protection — **PASS**
+  - `TEST-4` Schema Drift Detection & Alias Compatibility — **PASS**
+  - `TEST-5` Partial Pipeline Failure & Idempotent Restart — **PASS**
+  - `TEST-6` Financial Mismatch & Late Billing Correction (1000→800, Time Travel v0 preserved) — **PASS**
+  - `TEST-7` Reconciliation Gate Blocks Gold Publication on Variance — **PASS**
 
 ---
 
-## Team Role Mapping (Reference)
+## 5. Quick Start (Local Simulation)
 
-- **Member 1:** S3 lake layout, IAM, KMS & security governance (`s3_lake.py`, `security.py`, `security/policies/`)
-- **Member 2:** Batch/stream ingestion, checkpointing & ledger (`data_generator.py`, `ingestion.py`, `ledger.py`)
-- **Member 3:** Glue/PySpark transformations, contracts & Parquet (`contracts.py`, `transform.py`, `aws/glue/`)
-- **Member 4:** Glue Catalog, Athena SQL, dashboard & CloudWatch (`catalog.py`, `analytics.py`, `monitoring.py`, `reporting.py`, `sql/athena/`)
-- **Member 5:** Step Functions orchestration, failure tests, DR & IaC (`orchestrator.py`, `failure_tests.py`, `extensions.py`, `infra/`)
+```bash
+# 1. Create virtualenv and install dependencies
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+
+# 2. Generate synthetic data & execute full pipeline (+ incremental billing correction)
+.venv/bin/python scripts/run_pipeline.py --regenerate --with-correction
+
+# 3. Run all 6 failure-injection tests + quality-gate + RBAC tests & generate reports
+.venv/bin/python scripts/run_tests.py
+
+# 4. Launch the interactive Streamlit Executive Dashboard
+.venv/bin/streamlit run app/dashboard.py
+```
+
+---
+
+## 6. Service Mapping: Simulated vs. Azure Blueprint
+
+| Capability | Local Simulation (Executed Here) | Azure Production Blueprint (`azure/`) |
+| --- | --- | --- |
+| Lakehouse Storage | Local `data/{landing,bronze,silver,gold,quarantine}/` | ADLS Gen2 (`azure/adls/container_layout.json`, `main.bicep`) |
+| Ingestion & Watermarks | `ingestion/*.py` + `source_config.json` | Azure Data Factory (`azure/adf/*.json`) |
+| ETL & Delta Lake | `deltalake` (delta-rs) + PySpark session factory | Azure Databricks (`azure/databricks/carebridge_pyspark_delta_job.py`) |
+| Analytical SQL Serving | DuckDB (`data/gold/carebridge.duckdb`) | Azure SQL Database / Databricks SQL (`azure/sql/control_schema.sql`) |
+| Security & Secrets | `security/masking.py` + `audit_log.jsonl` | Entra ID, RBAC, ADLS ACLs, Unity Catalog, Key Vault (`azure/keyvault/`) |
+| Monitoring & Alerts | `monitoring/*.py` JSONL logs/metrics/alerts | Azure Monitor + Log Analytics (`azure/infrastructure/main.bicep`) |
+
+---
+
+## 7. Team Collaboration Plan (4-Member Hackathon Split)
+
+See [`docs/team_collaboration.md`](docs/team_collaboration.md) for branch strategy, module ownership, and integration workflow.
